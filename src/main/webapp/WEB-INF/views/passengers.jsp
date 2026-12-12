@@ -21,25 +21,34 @@
   </p>
   <c:if test="${not empty error}"><p class="error"><c:out value="${error}"/></p></c:if>
 
-  <form:form modelAttribute="passengerForm" method="post" action="${ctx}/booking/confirm">
+  <form:form modelAttribute="passengerForm" method="post" action="${ctx}/booking/confirm" novalidate="novalidate">
     <input type="hidden" name="flightId" value="${passengerForm.flightId}">
     <input type="hidden" name="journeyDate" value="${passengerForm.journeyDate}">
+    <form:errors path="journeyDate" cssClass="error"/>
+    <form:errors path="passengers" cssClass="error"/>
 
     <table>
       <tr><th>#</th><th>Name</th><th>Gender</th><th>Age</th></tr>
       <c:forEach var="p" items="${passengerForm.passengers}" varStatus="s">
         <tr>
           <td>${s.index + 1}</td>
-          <td><form:input path="passengers[${s.index}].passengerName" maxlength="50" required="required"/></td>
           <td>
-            <form:select path="passengers[${s.index}].gender" required="required">
+            <form:input path="passengers[${s.index}].passengerName" maxlength="50"/>
+            <form:errors path="passengers[${s.index}].passengerName" cssClass="error"/>
+          </td>
+          <td>
+            <form:select path="passengers[${s.index}].gender">
               <form:option value="" label="Select"/>
               <form:option value="Male" label="Male"/>
               <form:option value="Female" label="Female"/>
               <form:option value="Other" label="Other"/>
             </form:select>
+            <form:errors path="passengers[${s.index}].gender" cssClass="error"/>
           </td>
-          <td><form:input path="passengers[${s.index}].age" type="number" min="0" max="120" required="required"/></td>
+          <td>
+            <form:input path="passengers[${s.index}].age" type="number" min="0" max="120"/>
+            <form:errors path="passengers[${s.index}].age" cssClass="error"/>
+          </td>
         </tr>
       </c:forEach>
     </table>

@@ -15,16 +15,24 @@
 <div class="container">
   <h1>Sign Up</h1>
   <c:if test="${not empty error}"><p class="error"><c:out value="${error}"/></p></c:if>
-  <form:form modelAttribute="user" method="post" action="${ctx}/signup">
+
+  <form:form modelAttribute="user" method="post" action="${ctx}/signup" novalidate="novalidate">
     <label>Email</label>
-    <form:input path="email" type="email" required="required"/>
-    <label>Password (min 6 characters)</label>
-    <form:password path="password" required="required"/>
+    <form:input path="email" type="email"/>
+    <form:errors path="email" cssClass="error"/>
+
+    <label>Password (6 to 50 characters)</label>
+    <form:password path="password"/>
+    <form:errors path="password" cssClass="error"/>
+
     <label>Role</label>
     <form:select path="role">
       <form:option value="USER" label="User"/>
       <form:option value="ADMIN" label="Admin"/>
     </form:select>
+    <form:errors path="role" cssClass="error"/>
+
+    <br>
     <button type="submit">Create account</button>
   </form:form>
   <p>Already registered? <a href="${ctx}/login">Login</a></p>

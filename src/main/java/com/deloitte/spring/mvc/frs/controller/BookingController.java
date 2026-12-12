@@ -18,11 +18,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import com.deloitte.spring.mvc.frs.exception.BookingException;
 import com.deloitte.spring.mvc.frs.exception.FlightNotFoundException;
 import com.deloitte.spring.mvc.frs.model.Booking;
+import com.deloitte.spring.mvc.frs.model.BookingForm;
 import com.deloitte.spring.mvc.frs.model.Flight;
 import com.deloitte.spring.mvc.frs.model.PassengerForm;
 import com.deloitte.spring.mvc.frs.model.User;
 import com.deloitte.spring.mvc.frs.service.BookingService;
 import com.deloitte.spring.mvc.frs.service.FlightService;
+import com.deloitte.spring.mvc.frs.validator.BookingFormValidator;
+import com.deloitte.spring.mvc.frs.validator.PassengerFormValidator;
 
 import jakarta.servlet.http.HttpSession;
 
@@ -36,10 +39,16 @@ public class BookingController {
 
     private final BookingService bookingService;
     private final FlightService flightService;
+    private final BookingFormValidator bookingFormValidator;
+    private final PassengerFormValidator passengerFormValidator;
 
-    public BookingController(BookingService bookingService, FlightService flightService) {
+    public BookingController(BookingService bookingService, FlightService flightService,
+                             BookingFormValidator bookingFormValidator,
+                             PassengerFormValidator passengerFormValidator) {
         this.bookingService = bookingService;
         this.flightService = flightService;
+        this.bookingFormValidator = bookingFormValidator;
+        this.passengerFormValidator = passengerFormValidator;
     }
 
     /** Step 1: booking form (choose the number of seats). */
@@ -47,47 +56,50 @@ public class BookingController {
     public String bookingForm(@RequestParam("flightId") long flightId,
                               @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                               Model model) {
-        try {
-            Flight flight = bookingService.checkRequest(flightId, date, 1);
-            model.addAttribute("flight", flight);
-            model.addAttribute("date", date);
-            model.addAttribute("maxSeats",
-                    Math.min(flight.getAvailableSeats(), BookingService.MAX_SEATS_PER_BOOKING));
-            return "booking";
-        } catch (BookingException | FlightNotFoundException e) {
-            return backToHome(e.getMessage(), model);
-        }
+        BookingForm form = new BookingForm();
+        form.setFlightId(flightId);
+        form.setJourneyDate(date);
+        model.addAttribute("bookingForm", form);
+        return showBookingForm(form, model);
     }
 
-    /** Step 2: one passenger row per seat. */
+    /** Step 2: validate the seat count, then show one passenger row per seat. */
     @PostMapping("/passengers")
-    public String passengersForm(@RequestParam("flightId") long flightId,
-                                 @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-                                 @RequestParam("seats") int seats,
-                                 Model model) {
+    public String passengersForm(@ModelAttribute("bookingForm") BookingForm form,
+                                 BindingResult result, Model model) {
+        bookingFormValidator.validate(form, result);
+        if (result.hasErrors()) {
+            return showBookingForm(form, model);
+        }
         try {
-            Flight flight = bookingService.checkRequest(flightId, date, seats);
+            Flight flight = bookingService.checkRequest(form.getFlightId(), form.getJourneyDate(), form.getSeats());
             model.addAttribute("flight", flight);
-            model.addAttribute("passengerForm", PassengerForm.forSeats(flightId, date, seats));
+            model.addAttribute("passengerForm",
+                    PassengerForm.forSeats(form.getFlightId(), form.getJourneyDate(), form.getSeats()));
             return "passengers";
-        } catch (BookingException | FlightNotFoundException e) {
+        } catch (BookingException e) {
+            result.rejectValue("seats", "unavailable", e.getMessage());   // for example "Only 2 seat(s) left"
+            return showBookingForm(form, model);
+        } catch (FlightNotFoundException e) {
             return backToHome(e.getMessage(), model);
         }
     }
 
-    /** Step 3: save everything, then redirect so a page refresh cannot book twice. */
+    /** Step 3: validate every passenger, save, then redirect so a refresh cannot book twice. */
     @PostMapping("/confirm")
     public String confirm(@ModelAttribute("passengerForm") PassengerForm form,
                           BindingResult result, HttpSession session, Model model) {
+        passengerFormValidator.validate(form, result);
         if (result.hasErrors()) {
-            return passengersWithError(form, "Please check the details. Age must be a number.", model);
+            return showPassengers(form, model);
         }
         User user = (User) session.getAttribute("user");
         try {
             long bookingId = bookingService.createBooking(user.getUserId(), form);
             return "redirect:/booking/confirmation/" + bookingId;
         } catch (BookingException e) {
-            return passengersWithError(form, e.getMessage(), model);
+            model.addAttribute("error", e.getMessage());
+            return showPassengers(form, model);
         } catch (FlightNotFoundException e) {
             return backToHome(e.getMessage(), model);
         }
@@ -107,15 +119,27 @@ public class BookingController {
         }
     }
 
-    /** Re-shows the passenger page with the user's input kept and an error message. */
-    private String passengersWithError(PassengerForm form, String error, Model model) {
+    /** Fills in the flight details the booking page needs. Used for the first load and for error re-displays. */
+    private String showBookingForm(BookingForm form, Model model) {
+        try {
+            Flight flight = bookingService.checkRequest(form.getFlightId(), form.getJourneyDate(), 1);
+            model.addAttribute("flight", flight);
+            model.addAttribute("maxSeats",
+                    Math.min(flight.getAvailableSeats(), BookingService.MAX_SEATS_PER_BOOKING));
+            return "booking";
+        } catch (BookingException | FlightNotFoundException e) {
+            return backToHome(e.getMessage(), model);
+        }
+    }
+
+    /** Re-shows the passenger page with the user's input kept. Field errors are already in the BindingResult. */
+    private String showPassengers(PassengerForm form, Model model) {
         try {
             model.addAttribute("flight", flightService.getById(form.getFlightId()));
+            return "passengers";
         } catch (FlightNotFoundException e) {
             return backToHome(e.getMessage(), model);
         }
-        model.addAttribute("error", error);
-        return "passengers";
     }
 
     private String backToHome(String error, Model model) {

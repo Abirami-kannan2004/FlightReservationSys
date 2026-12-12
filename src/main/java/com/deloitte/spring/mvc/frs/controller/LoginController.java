@@ -4,13 +4,16 @@ package com.deloitte.spring.mvc.frs.controller;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 
 import com.deloitte.spring.mvc.frs.exception.UserNotFoundException;
+import com.deloitte.spring.mvc.frs.model.LoginForm;
 import com.deloitte.spring.mvc.frs.model.User;
 import com.deloitte.spring.mvc.frs.service.UserService;
+import com.deloitte.spring.mvc.frs.validator.LoginFormValidator;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -20,22 +23,28 @@ import jakarta.servlet.http.HttpSession;
 public class LoginController {
 
     private final UserService userService;
+    private final LoginFormValidator loginFormValidator;
 
-    public LoginController(UserService userService) {
+    public LoginController(UserService userService, LoginFormValidator loginFormValidator) {
         this.userService = userService;
+        this.loginFormValidator = loginFormValidator;
     }
 
     @GetMapping("/login")
-    public String showForm() {
+    public String showForm(Model model) {
+        model.addAttribute("loginForm", new LoginForm());
         return "login";
     }
 
     @PostMapping("/login")
-    public String login(@RequestParam("email") String email,
-                        @RequestParam("password") String password,
+    public String login(@ModelAttribute("loginForm") LoginForm form, BindingResult result,
                         HttpServletRequest request, Model model) {
+        loginFormValidator.validate(form, result);
+        if (result.hasErrors()) {
+            return "login";                         // field messages appear under the inputs
+        }
         try {
-            User user = userService.login(email, password);
+            User user = userService.login(form.getEmail(), form.getPassword());
             user.setPassword(null);                 // never keep the hash in the session
             HttpSession session = request.getSession();
             request.changeSessionId();              // prevents session fixation
@@ -43,7 +52,7 @@ public class LoginController {
             return "ADMIN".equals(user.getRole())
                     ? "redirect:/admin/dashboard" : "redirect:/user/dashboard";
         } catch (UserNotFoundException e) {
-            model.addAttribute("error", e.getMessage());
+            model.addAttribute("error", e.getMessage());   // same message for bad email or bad password
             return "login";
         }
     }

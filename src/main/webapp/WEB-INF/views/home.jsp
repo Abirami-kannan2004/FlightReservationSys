@@ -2,6 +2,7 @@
 <%-- filename: home.jsp --%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <!DOCTYPE html>
 <html>
 <head>
@@ -14,15 +15,22 @@
 <div class="container">
   <h1>Search Flights</h1>
   <c:if test="${not empty error}"><p class="error"><c:out value="${error}"/></p></c:if>
-  <form action="${ctx}/flights/search" method="get">
+
+  <form:form modelAttribute="searchForm" method="get" action="${ctx}/flights/search" novalidate="novalidate">
     <label>From</label>
-    <input type="text" name="source" placeholder="e.g. Delhi" required>
+    <form:input path="source" placeholder="e.g. Delhi"/>
+    <form:errors path="source" cssClass="error"/>
+
     <label>To</label>
-    <input type="text" name="destination" placeholder="e.g. Mumbai" required>
+    <form:input path="destination" placeholder="e.g. Mumbai"/>
+    <form:errors path="destination" cssClass="error"/>
+
     <label>Journey date</label>
-    <input type="date" name="date" min="${today}" value="${today}" required>
+    <input type="date" name="date" min="${today}" value="${searchForm.date}">
+    <form:errors path="date" cssClass="error"/>
+
     <button type="submit">Search</button>
-  </form>
+  </form:form>
 </div>
 </body>
 </html>

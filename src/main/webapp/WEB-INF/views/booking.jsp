@@ -2,6 +2,7 @@
 <%-- filename: booking.jsp --%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <!DOCTYPE html>
 <html>
 <head>
@@ -13,26 +14,34 @@
 <%@ include file="fragments/header.jspf" %>
 <div class="container">
   <h1>Booking Form</h1>
+  <c:if test="${not empty error}"><p class="error"><c:out value="${error}"/></p></c:if>
+
   <table class="info">
     <tr><th>Flight</th><td><c:out value="${flight.flightNumber}"/></td></tr>
     <tr><th>Route</th><td><c:out value="${flight.source}"/> to <c:out value="${flight.destination}"/></td></tr>
-    <tr><th>Journey date</th><td>${date}</td></tr>
+    <tr><th>Journey date</th><td>${bookingForm.journeyDate}</td></tr>
     <tr><th>Departs / Arrives</th><td>${flight.departureTime} / ${flight.arrivalTime}</td></tr>
     <tr><th>Price per seat</th><td>${flight.pricePerSeat}</td></tr>
     <tr><th>Seats left</th><td>${flight.availableSeats}</td></tr>
   </table>
 
-  <form action="${ctx}/booking/passengers" method="post">
-    <input type="hidden" name="flightId" value="${flight.flightId}">
-    <input type="hidden" name="date" value="${date}">
+  <form:form modelAttribute="bookingForm" method="post" action="${ctx}/booking/passengers" novalidate="novalidate">
+    <input type="hidden" name="flightId" value="${bookingForm.flightId}">
+    <input type="hidden" name="journeyDate" value="${bookingForm.journeyDate}">
+    <form:errors path="journeyDate" cssClass="error"/>
+
     <label>Number of seats</label>
-    <select name="seats">
+    <form:select path="seats">
       <c:forEach var="n" begin="1" end="${maxSeats}">
-        <option value="${n}">${n}</option>
+        <form:option value="${n}" label="${n}"/>
       </c:forEach>
-    </select>
-    <button type="submit">Next: add passengers</button>
-  </form>
+    </form:select>
+    <form:errors path="seats" cssClass="error"/>
+
+    <br>
+    <button type="submit">Add passengers</button>
+  </form:form>
+  <p><a href="${ctx}/home">Cancel</a></p>
 </div>
 </body>
 </html>

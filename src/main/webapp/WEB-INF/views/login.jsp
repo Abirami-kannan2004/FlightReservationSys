@@ -2,6 +2,7 @@
 <%-- filename: login.jsp --%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="form" uri="http://www.springframework.org/tags/form" %>
 <!DOCTYPE html>
 <html>
 <head>
@@ -15,13 +16,19 @@
   <h1>Login</h1>
   <c:if test="${not empty success}"><p class="success"><c:out value="${success}"/></p></c:if>
   <c:if test="${not empty error}"><p class="error"><c:out value="${error}"/></p></c:if>
-  <form action="${ctx}/login" method="post">
+
+  <form:form modelAttribute="loginForm" method="post" action="${ctx}/login" novalidate="novalidate">
     <label>Email</label>
-    <input type="email" name="email" required>
+    <form:input path="email" type="email"/>
+    <form:errors path="email" cssClass="error"/>
+
     <label>Password</label>
-    <input type="password" name="password" required>
+    <form:password path="password"/>
+    <form:errors path="password" cssClass="error"/>
+
+    <br>
     <button type="submit">Login</button>
-  </form>
+  </form:form>
   <p>New here? <a href="${ctx}/signup">Create an account</a></p>
 </div>
 </body>

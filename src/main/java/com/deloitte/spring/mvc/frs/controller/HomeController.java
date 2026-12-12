@@ -8,13 +8,18 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
+import com.deloitte.spring.mvc.frs.model.SearchForm;
+
 /** Serves the landing page with the flight search form. */
 @Controller
 public class HomeController {
 
     @GetMapping({"/", "/home"})
     public String home(Model model) {
-        model.addAttribute("today", LocalDate.now()); // minimum date allowed in the form
-        return "home";                                // resolves to /WEB-INF/views/home.jsp
+        SearchForm form = new SearchForm();
+        form.setDate(LocalDate.now());                 // same default as before
+        model.addAttribute("searchForm", form);
+        model.addAttribute("today", LocalDate.now());  // minimum date allowed in the form
+        return "home";                                 // resolves to /WEB-INF/views/home.jsp
     }
 }

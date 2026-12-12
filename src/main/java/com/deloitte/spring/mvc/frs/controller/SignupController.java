@@ -4,6 +4,7 @@ package com.deloitte.spring.mvc.frs.controller;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,15 +13,18 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.deloitte.spring.mvc.frs.exception.DuplicateEmailException;
 import com.deloitte.spring.mvc.frs.model.User;
 import com.deloitte.spring.mvc.frs.service.UserService;
+import com.deloitte.spring.mvc.frs.validator.UserValidator;
 
 /** Handles user registration. */
 @Controller
 public class SignupController {
 
     private final UserService userService;
+    private final UserValidator userValidator;
 
-    public SignupController(UserService userService) {
+    public SignupController(UserService userService, UserValidator userValidator) {
         this.userService = userService;
+        this.userValidator = userValidator;
     }
 
     @GetMapping("/signup")
@@ -30,12 +34,20 @@ public class SignupController {
     }
 
     @PostMapping("/signup")
-    public String register(@ModelAttribute("user") User user, Model model, RedirectAttributes redirect) {
+    public String register(@ModelAttribute("user") User user, BindingResult result,
+                           Model model, RedirectAttributes redirect) {
+        userValidator.validate(user, result);
+        if (result.hasErrors()) {
+            return "signup";
+        }
         try {
             userService.register(user);
-        } catch (IllegalArgumentException | DuplicateEmailException e) {
-            model.addAttribute("error", e.getMessage());
-            return "signup";                       // stay on the form and show the message
+        } catch (DuplicateEmailException e) {
+            result.rejectValue("email", "duplicate", e.getMessage());   // shown next to the email field
+            return "signup";
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("error", e.getMessage());                // safety net from the service
+            return "signup";
         }
         redirect.addFlashAttribute("success", "Account created. Please log in.");
         return "redirect:/login";
